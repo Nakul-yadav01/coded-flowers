@@ -33,4 +33,4 @@ In `buildScene()`, the `F` array holds each flower's position (`c`), facing dire
 
 ## Live demo
 
-Add your GitHub Pages link here once it is published.
+https://nakul-yadav01.github.io/coded-flowers/
