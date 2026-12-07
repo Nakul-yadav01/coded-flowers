@@ -12,8 +12,6 @@ Inspired by a "Who needs flowers? If u can code them!" reel.
 - Toggle the wilted flower, the bud and the leaves
 - Shuffle for a new random variation, Reset to start over
 - Drag to rotate the bouquet in 3D
-- Stream any song by pasting a Spotify or YouTube link (Customize, then Stream a song). It plays in the official player, so it is licensed. This audio is not included in saved videos
-- To load a song for every visitor, put a YouTube link in `const DEFAULT_SONG = "";` near the top of the script in `index.html`. The player appears on load and starts on the visitor's first click, tap or key press, because browsers block sound until then
 - Save the current view as a PNG
 - Every image and video opens in a preview first, so you can download it or discard it
 - Save a short looping video (3, 4 or 6 seconds) of the bouquet, either swaying gently or doing a full 360 degree spin, with an optional caption. The file is MP4 or WebM depending on the browser

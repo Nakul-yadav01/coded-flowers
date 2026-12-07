@@ -31,9 +31,9 @@ canvas.drag { cursor: grabbing; }
 .bar {
   position: fixed; bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
   left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px));
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px;
+  display: flex; align-items: center; justify-content: center; gap: 14px;
   width: fit-content; max-width: calc(100% - 32px); margin-inline: auto; padding: 8px 8px 8px 16px;
-  background: var(--panel); border: 1px solid var(--line); border-radius: 26px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 999px;
   backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
 }
 .bar .hint { font-size: 0.8rem; color: var(--muted); }
@@ -68,16 +68,6 @@ select {
 }
 select option { background: #1b1020; color: var(--paper); }
   .row select { width: 150px; }
-  input[type=file] { width: 150px; min-width: 0; font: 400 0.75rem var(--body); color: var(--muted); }
-  input[type=file]::file-selector-button { font: 600 0.75rem var(--body); color: var(--paper); background: var(--field); border: 1px solid var(--line); border-radius: 999px; padding: 6px 10px; margin-right: 6px; cursor: pointer; }
-  input[type=url] { font: 400 0.85rem var(--body); color: var(--paper); background: var(--field); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; width: 100%; box-sizing: border-box; min-width: 0; }
-  input[type=url]::placeholder { color: var(--muted); }
-  .player { position: fixed; z-index: 4; top: calc(env(safe-area-inset-top, 0px) + 86px); left: max(16px, env(safe-area-inset-left, 0px)); width: min(300px, calc(100% - 32px)); display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
-  .player iframe { width: 100%; border: 0; border-radius: 12px; background: var(--ink); }
-  .player .pwrap { width: 100%; }
-  .player .tap { align-self: stretch; text-align: center; color: var(--paper); background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 6px 10px; }
-  .player .x { font: 600 0.75rem var(--body); color: var(--paper); background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; }
-  .note { margin: 0; font-size: 0.75rem; color: var(--muted); }
 input[type=range] { accent-color: var(--magenta); width: 150px; margin: 0; }
 input[type=checkbox] { accent-color: var(--magenta); width: 18px; height: 18px; margin: 0; }
 .swatches { display: flex; gap: 10px; flex-wrap: wrap; }
@@ -119,11 +109,6 @@ input[type=checkbox] { accent-color: var(--magenta); width: 18px; height: 18px; 
     <div class="row"><label for="fuzz">Edge fuzz</label><input type="range" id="fuzz" min="0" max="1.6" step="0.1" value="1"></div>
     <div class="row"><label for="thr">Threads</label><input type="range" id="thr" min="0" max="1" step="0.05" value="0.55"></div>
   </div>
-  <div class="group" id="linkopts">
-    <span class="lab">Stream a song</span>
-    <input type="url" id="songlink" placeholder="Paste a Spotify or YouTube link" aria-describedby="linknote" autocomplete="off">
-    <p class="note" id="linknote">Plays through Spotify or YouTube. Find the song there, choose Share, then Copy link.</p>
-  </div>
   <div class="group">
     <span class="lab">Extras</span>
     <div class="row"><label for="wilt">Wilted flower</label><input type="checkbox" id="wilt" checked></div>
@@ -141,12 +126,6 @@ input[type=checkbox] { accent-color: var(--magenta); width: 18px; height: 18px; 
     <button class="ghost" id="reset" type="button">Reset</button>
   </div>
 </section>
-
-<div class="player" id="player" hidden>
-  <button class="x" id="pclose" type="button">Remove player</button>
-  <div class="pwrap" id="pwrap"></div>
-  <p class="note tap" id="tapnote" hidden>Tap anywhere to start the song</p>
-</div>
 
 <div class="modal" id="modal" role="dialog" aria-modal="true" aria-label="Preview" hidden>
   <div class="card">
@@ -634,70 +613,6 @@ input[type=checkbox] { accent-color: var(--magenta); width: 18px; height: 18px; 
   const reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
   let swayAmp = reduce ? 0 : 1, shift = 0, wantSnap = false;
 
-  /* ---------- stream a song from Spotify or YouTube (licensed, plays in their own player) ---------- */
-  // Put a YouTube link here to load a song for every visitor. The first click, tap or key press on the page starts it.
-  const DEFAULT_SONG = "https://youtu.be/j_sG_Juncn8?si=NBpwbj1Z0OiXchVy";
-  const TAP_MSG = "Plays through Spotify or YouTube. Find the song there, choose Share, then Copy link.";
-  let ytp = null, ytReady = false, wantPlay = false, ytLoading = false, ytQueue = [];
-  function parseLink(u) {
-    let m = u.match(/open\.spotify\.com\/(?:intl-[a-z-]+\/)?(track|album|playlist|episode)\/([A-Za-z0-9]+)/);
-    if (m) return { src: "https://open.spotify.com/embed/" + m[1] + "/" + m[2], h: (m[1] === "track" || m[1] === "episode") ? 80 : 152, yt: null };
-    m = u.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:[^#\s]*&)?v=|embed\/|shorts\/))([A-Za-z0-9_-]{11})/);
-    if (m) {
-      const origin = location.protocol.indexOf("http") === 0 ? "&origin=" + encodeURIComponent(location.origin) : "";
-      return { src: "https://www.youtube.com/embed/" + m[1] + "?loop=1&playlist=" + m[1] + "&playsinline=1&enablejsapi=1" + origin, h: 200, yt: m[1] };
-    }
-    return null;
-  }
-  function withYT(cb) {
-    if (window.YT && window.YT.Player) { cb(); return; }
-    ytQueue.push(cb);
-    if (ytLoading) return;
-    ytLoading = true;
-    window.onYouTubeIframeAPIReady = () => { const q = ytQueue; ytQueue = []; q.forEach(f => f()); };
-    const sc = document.createElement("script"); sc.src = "https://www.youtube.com/iframe_api"; document.head.appendChild(sc);
-  }
-  function removePlayer() {
-    $("pwrap").innerHTML = ""; $("player").hidden = true; $("tapnote").hidden = true;
-    ytp = null; ytReady = false; wantPlay = false;
-  }
-  function mountEmbed(p) {
-    removePlayer();
-    const f = document.createElement("iframe");
-    f.id = "pframe"; f.title = "Song player"; f.style.height = p.h + "px";
-    f.allow = "autoplay; encrypted-media; clipboard-write; fullscreen"; f.referrerPolicy = "strict-origin-when-cross-origin";
-    f.src = p.src;
-    $("pwrap").appendChild(f); $("player").hidden = false;
-    if (p.yt) withYT(() => {
-      ytp = new window.YT.Player(f, { events: {
-        onReady: () => { ytReady = true; if (wantPlay) ytp.playVideo(); },
-        onStateChange: e => { if (e.data === 1) $("tapnote").hidden = true; }
-      } });
-    });
-  }
-  function armTap() {
-    $("tapnote").hidden = false;
-    const evs = ["click", "keydown", "touchend"];
-    const go = () => {
-      evs.forEach(ev => document.removeEventListener(ev, go, true));
-      wantPlay = true; if (ytReady && ytp) ytp.playVideo();
-    };
-    evs.forEach(ev => document.addEventListener(ev, go, true));
-  }
-  $("songlink").addEventListener("input", e => {
-    const v = e.target.value.trim();
-    if (!v) { removePlayer(); $("linknote").textContent = TAP_MSG; return; }
-    const p = parseLink(v);
-    if (!p) { removePlayer(); $("linknote").textContent = "That does not look like a Spotify or YouTube link."; return; }
-    mountEmbed(p);
-    $("linknote").textContent = "Press play in the player at the top left.";
-  });
-  $("pclose").addEventListener("click", () => { removePlayer(); $("songlink").value = ""; $("linknote").textContent = TAP_MSG; });
-  if (DEFAULT_SONG) {
-    const dp = parseLink(DEFAULT_SONG);
-    if (dp) { mountEmbed(dp); if (dp.yt) armTap(); }
-  }
-
   /* preview before saving */
   let pend = null;
   function closePreview() {
@@ -709,7 +624,7 @@ input[type=checkbox] { accent-color: var(--magenta); width: 18px; height: 18px; 
     const url = URL.createObjectURL(blob);
     pend = { url, filename };
     $("media").innerHTML = kind === "video"
-      ? '<video src="' + url + '" controls autoplay loop playsinline></video>'
+      ? '<video src="' + url + '" controls autoplay loop muted playsinline></video>'
       : '<img src="' + url + '" alt="Preview of the saved bouquet">';
     $("mcap").textContent = "Preview. Download it, or discard and keep customizing.";
     $("modal").hidden = false; $("mdl").focus();
@@ -736,8 +651,7 @@ input[type=checkbox] { accent-color: var(--magenta); width: 18px; height: 18px; 
       recLen = +$("vlen").value; recMotion = $("vmotion").value;
       recComp = null; recCtx = null;
       if ($("vcap").checked) { recComp = document.createElement("canvas"); recComp.width = W; recComp.height = H; recCtx = recComp.getContext("2d"); }
-      const src = (recComp || canvas).captureStream(30);
-      recorder = new MediaRecorder(src, mime ? { mimeType: mime, videoBitsPerSecond: 8000000 } : undefined);
+      recorder = new MediaRecorder((recComp || canvas).captureStream(30), mime ? { mimeType: mime, videoBitsPerSecond: 8000000 } : undefined);
     } catch (err) { vidBtn.textContent = "Not supported here"; return; }
     recorder.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
     recorder.onstop = () => {
