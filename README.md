@@ -32,5 +32,4 @@ Open `index.html` in any modern browser. There is nothing to install.
 In `buildScene()`, the `F` array holds each flower's position (`c`), facing direction (`a`) and size (`L`). Add or edit entries in the `KINDS` and `PALETTES` objects at the top of the script to create new flower shapes and colours.
 
 ## Live demo
-
-Add your GitHub Pages link here once it is published.
+https://nakul-yadav01.github.io/coded-flowers/
